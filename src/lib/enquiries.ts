@@ -156,13 +156,26 @@ const TITLE: Record<EnquiryKind, [string, string]> = {
   techServices: ["Name", "Service"],
 };
 
+/**
+ * Undoes Google Sheets' auto-typing on rows saved before answers were stored as text: a date of birth
+ * came back as a timestamp ("2004-02-11T13:00:00.000Z", midnight in Sydney) and a mobile lost its
+ * leading 0 ("412345678").
+ */
+export function tidyCell(label: string, value: string): string {
+  if (/date of birth/i.test(label) && /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(value)) {
+    return new Date(value).toLocaleDateString("en-CA", { timeZone: "Australia/Sydney" });
+  }
+  if (/mobile|phone/i.test(label) && /^4\d{8}$/.test(value)) return "0" + value;
+  return value;
+}
+
 /** Maps Sheet rows to enquiries by column name, so reordering columns in the Sheet doesn't break it. */
 export function toEnquiries(kind: EnquiryKind, table: SheetTable | undefined): Enquiry[] {
   if (!table) return [];
   const { headers, rows } = table;
   const col = (row: string[], name: string) => {
     const i = headers.indexOf(name);
-    return i < 0 ? "" : String(row[i] ?? "").trim();
+    return i < 0 ? "" : tidyCell(name, String(row[i] ?? "").trim());
   };
   const [titleCol, subCol] = TITLE[kind];
   const creator = kind === "talent" || kind === "techCreators";
@@ -211,7 +224,7 @@ export function toEnquiries(kind: EnquiryKind, table: SheetTable | undefined): E
       : {}),
     email: col(row, "Email"),
     fields: headers
-      .map((label, i) => ({ label, value: String(row[i] ?? "").trim() }))
+      .map((label, i) => ({ label, value: tidyCell(label, String(row[i] ?? "").trim()) }))
       .filter((f) => f.value && !SKIP.has(f.label) && f.label !== titleFrom),
     files: [...new Set(["Screenshots", "Photos", "Profile Photo (Round)"].flatMap((h) => [...col(row, h).matchAll(/\/d\/([-\w]{10,})/g)].map((m) => m[1])))],
     folderUrl: col(row, "Application Folder"),

@@ -42,6 +42,22 @@ export default function ContractBox({ e, onDone, onRefresh }: { e: Enquiry; onDo
   const out = k?.state === "sent";
   const name = e.fields.find((f) => f.label === "Full Name")?.value || e.title;
 
+  // a contract out for signing is checked in PandaDoc when the lead is opened: if it was signed (or
+  // declined) and the website wasn't told, that's recorded now and the lead shows it
+  const docId = out ? k?.docId : undefined;
+  useEffect(() => {
+    if (!docId) return;
+    let live = true;
+    postJson<{ outcome?: string }>("/api/admin/contracts", { action: "check", kind: e.kind, reference: e.reference })
+      .then((r) => {
+        if (live && (r.outcome === "completed" || r.outcome === "declined")) return onRefresh();
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [docId, e.kind, e.reference, onRefresh]);
+
   // while the Send dialog is open, the contract is made ready in PandaDoc, so Send takes a couple of seconds
   useEffect(() => {
     if (!asking || !type) return;

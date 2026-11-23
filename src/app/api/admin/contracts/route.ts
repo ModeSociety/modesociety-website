@@ -6,6 +6,7 @@ import { callBackend, getSiteContent } from "@/lib/backend";
 import { CONTRACT_ROLE, CONTRACT_TYPES, contractFields, paymentPart, templateName, type ContractType } from "@/lib/contract";
 import { ENQUIRY_KINDS, toEnquiries, type Enquiry, type EnquiryKind } from "@/lib/enquiries";
 import { getLeads, leadsChanged } from "@/lib/leads";
+import { recordSigning } from "@/lib/signing";
 import { contractFolder, createDocumentFromPdf, deleteDocument, documentLink, pandadoc, PandaDocError, remindSigner, sendDocument, voidDocument, waitForDraft } from "@/lib/pandadoc";
 
 /** NSW creators get the NSW Fair Trading sheet before a contract (the lead's tag says so; SP-115). */
@@ -139,7 +140,8 @@ async function recordFailure(kind: EnquiryKind, reference: string, err: unknown)
 
 /**
  * A creator lead's contract (SP-32, SP-115, SP-116): send it through PandaDoc (filled from the
- * application, Asha's signature already on it), tick the NSW sheet, remind the creator once, or void it.
+ * application, Asha's signature already on it), tick the NSW sheet, remind the creator once, or void it;
+ * and check an unsigned one in PandaDoc, in case the call saying it was signed never came through.
  * When PandaDoc fails, the panel gets its message and the lead stays as it was.
  */
 export async function POST(req: Request) {
@@ -212,6 +214,12 @@ export async function POST(req: Request) {
         }
       });
       return Response.json({ ok: true, queued: true });
+    } else if (action === "check") {
+      const k = e.contract;
+      if (k?.state !== "sent" || !k.docId) return Response.json({ ok: true, outcome: "none" });
+      const outcome = await recordSigning(k.docId, req.url, { kind, reference });
+      if (outcome === "completed" || outcome === "declined") leadsChanged();
+      return Response.json({ ok: true, outcome });
     } else if (action === "nswSheet") {
       await callBackend("setLeadContract", { kind, reference, columns: [["NSW Sheet Sent", `${session.email} · ${new Date().toISOString()}`]] });
     } else if (action === "remind" || action === "void") {

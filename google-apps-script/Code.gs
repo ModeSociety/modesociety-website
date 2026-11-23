@@ -1649,7 +1649,13 @@ function appendByColumn_(sheet, pairs) {
   }
   var row = headers.map(function () { return ''; });
   pairs.forEach(function (p) { row[headers.indexOf(p[0])] = p[1] == null ? '' : p[1]; });
-  sheet.appendRow(row);
+  // answers are kept as typed: as plain text, Sheets doesn't turn a date of birth into a date-time or
+  // drop a mobile's leading 0 (dates the backend sets, like Submitted At, stay dates). The callers hold
+  // the lock, so the next row is this one's.
+  var at = sheet.getLastRow() + 1;
+  var range = sheet.getRange(at, 1, 1, row.length);
+  range.setNumberFormats([row.map(function (v) { return v instanceof Date ? 'yyyy-mm-dd hh:mm:ss' : '@'; })]);
+  range.setValues([row]);
 }
 
 /** Writes [column, value] pairs into one row; columns the tab doesn't have yet are added (as appendByColumn_). */

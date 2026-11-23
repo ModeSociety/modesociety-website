@@ -212,7 +212,15 @@ function Detail({
             <div key={f.label} className={f.value.length > 80 || f.value.includes("\n") ? "sm:col-span-2" : ""}>
               <dt className="eyebrow">{f.label}</dt>
               <dd className="mt-1 whitespace-pre-line text-[15px] leading-relaxed text-ink">
-                {f.label.startsWith("Channels") || f.label === "Other Platforms" ? <Channels text={f.value} /> : <Linkified text={f.value} />}
+                {f.label === "Email" ? (
+                  <a href={`mailto:${f.value}`} className="break-all underline underline-offset-2">
+                    {f.value}
+                  </a>
+                ) : f.label.startsWith("Channels") || f.label === "Other Platforms" ? (
+                  <Channels text={f.value} />
+                ) : (
+                  <Linkified text={f.value} />
+                )}
               </dd>
             </div>
           ))}

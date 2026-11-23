@@ -145,7 +145,7 @@ export const placeOf = (c: Pick<CreatorSummary, "country" | "region">) => [flagO
 
 export type SheetTable = { headers: string[]; rows: string[][] };
 
-const SKIP = new Set(["Submitted At", "Status", "Reference", "Email", "Screenshots", "Application Folder", ...Object.values(CONTRACT_COLS)]);
+const SKIP = new Set(["Submitted At", "Status", "Reference", "Screenshots", "Application Folder", ...Object.values(CONTRACT_COLS)]);
 const TITLE: Record<EnquiryKind, [string, string]> = {
   // creators: the creator name when the new application gave one (see toEnquiries)
   talent: ["Full Name", "What They Do"],

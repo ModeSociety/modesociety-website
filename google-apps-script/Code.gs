@@ -1755,7 +1755,7 @@ function roomForSignature_(body) {
   if (!found) return;
   var el = found.getElement();
   while (el && el.getType() !== DocumentApp.ElementType.PARAGRAPH) el = el.getParent();
-  if (el) el.asParagraph().setSpacingBefore(34).setSpacingAfter(4);
+  if (el) el.asParagraph().setSpacingBefore(74).setSpacingAfter(4); // measured in PandaDoc: 70 fits the field in its row
 }
 
 /**

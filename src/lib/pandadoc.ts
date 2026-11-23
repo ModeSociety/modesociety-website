@@ -153,10 +153,17 @@ export async function voidDocument(id: string): Promise<"voided" | "deleted"> {
 export const deleteDocument = (id: string) => pandadoc(`/documents/${id}`, { method: "DELETE" });
 
 /** A completed document's sealed PDF (the signed contract). */
-export async function downloadSignedPdf(id: string): Promise<Buffer> {
+export async function downloadSignedPdf(id: string, timeoutMs = 30_000): Promise<Buffer> {
   const c = credentials();
   if (!c) throw new PandaDocError("PandaDoc isn't connected", 503);
-  const res = await fetch(`${API}/documents/${id}/download-protected`, { headers: { Authorization: `API-Key ${c.key}` }, signal: AbortSignal.timeout(30_000), cache: "no-store" });
-  if (!res.ok) throw new PandaDocError(`PandaDoc ${res.status}: couldn't download the signed contract`, res.status);
-  return Buffer.from(await res.arrayBuffer());
+  // PandaDoc tells us a contract is complete a second or so before its signed PDF is ready: until
+  // then the download fails, so it's tried again every few seconds
+  const until = Date.now() + timeoutMs;
+  for (let wait = 1500; ; wait = Math.min(wait * 1.5, 5000)) {
+    const res = await fetch(`${API}/documents/${id}/download-protected`, { headers: { Authorization: `API-Key ${c.key}` }, signal: AbortSignal.timeout(20_000), cache: "no-store" });
+    if (res.ok) return Buffer.from(await res.arrayBuffer());
+    const retry = res.status === 404 || res.status === 409 || res.status === 429 || res.status >= 500;
+    if (!retry || Date.now() + wait > until) throw new PandaDocError(`PandaDoc ${res.status}: couldn't download the signed contract`, res.status);
+    await new Promise((r) => setTimeout(r, wait));
+  }
 }

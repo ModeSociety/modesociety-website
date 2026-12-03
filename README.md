@@ -15,6 +15,8 @@ Admin ─ Google sign-in ─┘                                              ├
 
 > **Redesign, 3 Dec 2026.** The public Mode Society pages (Home, Services, About, For brands, For talent, Get in touch, Privacy) now draw Asha's approved redesign mockup (28 Nov 2026) as designed: each page's markup, styles and scripts are in `src/site/pages/*.ts`, rendered by `src/components/site/MockPage.tsx`, with media in `public/site/media/`. `scripts/port-mockup.py` re-makes them from the mockup's `site/` folder. Our work and Featured in are removed (they redirect home). The forms still post to `/api/forms/*` (`src/components/site/mockForms.ts`), so Leads, the Sheet and the emails work as before; the privacy request form arrives as a Brand calls lead marked PRIVACY REQUEST until it has its own endpoint. **Not yet connected:** the admin panel's Pages & text, page builder, Images and Colours & fonts no longer change these pages (to be reconnected later). `/admin` and ModeSociety Tech (`/tech`, modesocietytech.com) are unchanged.
 
+> **Speed, 3 Dec 2026.** Photos are WebP sized for their slot (the floating Home photos use `public/site/media/thumbs/`), videos are re-compressed with a still frame each, and `src/components/site/onScreenVideos.ts` plays a video only while it's on screen (none for reduced motion or data saver). The floating photos and the logo glitches only work while they're on screen / once per frame. All of it is done by `scripts/port-mockup.py` (needs ffmpeg), so a re-port stays fast.
+
 ---
 
 ## Feature walkthrough

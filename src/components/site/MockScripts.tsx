@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { mockForms } from "./mockForms";
+import { onScreenVideos } from "./onScreenVideos";
 
 type W = Window & {
   __msReady?: (fn: () => void) => void;
@@ -24,6 +25,7 @@ export default function MockScripts({ scripts }: { scripts: { src?: string; code
     w.__msReady = (fn) => fn();
     w.__msLoad = (fn) => (document.readyState === "complete" ? fn() : window.addEventListener("load", fn));
     w.__msForms = mockForms;
+    onScreenVideos(root); // before the page scripts, so their videos are on-screen-only too
     const added: HTMLScriptElement[] = [];
     (async () => {
       for (const s of scripts) {

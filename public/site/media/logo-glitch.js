@@ -75,11 +75,16 @@
 
   // every device: the logo stretches as the page scrolls, settles when scrolling stops
   let ls = scrollY, idle;
+  let qf = 0; // at most one redraw per frame while scrolling
   addEventListener('scroll', () => {
-    const r = wrap.getBoundingClientRect(), d = scrollY - ls; ls = scrollY;
-    if (!d || r.bottom < 0 || r.top > innerHeight) return;
-    enter(); push(d * 1.1, 0);
-    clearTimeout(idle); idle = setTimeout(() => { if (over) leave(); }, 260);
+    if (qf) return;
+    qf = requestAnimationFrame(() => {
+      qf = 0;
+      const r = wrap.getBoundingClientRect(), d = scrollY - ls; ls = scrollY;
+      if (!d || r.bottom < 0 || r.top > innerHeight) return;
+      enter(); push(d * 1.1, 0);
+      clearTimeout(idle); idle = setTimeout(() => { if (over) leave(); }, 260);
+    });
   }, { passive: true });
   // desktop: hover over the logo (with a little margin), holds while the mouse is still
   if (matchMedia('(hover: hover)').matches) {

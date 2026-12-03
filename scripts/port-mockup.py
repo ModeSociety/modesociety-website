@@ -56,6 +56,152 @@ def ig(s: str) -> str:
     return s.replace(">@modesocietyagency<", ">" + IG + "<").replace("As seen on @modesocietyagency<", "As seen on " + IG + "<")
 
 
+# ---------------------------------------------------------------------------------------------------
+# Speed (3 Dec 2026, Asha: "make it work faster and smoother… usable for all users"). The look is the
+# approved design; only how it loads and runs changes:
+#  - photos are WebP, sized for the slot (the floating Home photos use small thumbs/)
+#  - videos don't autoplay from the HTML: MockScripts plays each one only while it's on screen, with
+#    its still frame shown otherwise (Low Power Mode, data saver, reduced motion)
+#  - the floating photos only animate while on screen and don't re-measure the layout every frame
+#  - the logo glitches redraw at most once per frame while scrolling
+# ---------------------------------------------------------------------------------------------------
+IMG_RE = re.compile(r"(/site/media/[^\"'\s)]*?)\.(?:jpe?g|png)\b")
+
+FLOAT_OLD = """  function tick(t){
+    for(const it of items){
+      const el=it.el,cx=el.offsetLeft+el.offsetWidth/2,cy=el.offsetTop+el.offsetHeight/2;"""
+FLOAT_NEW = """  function tick(t){
+    for(const it of items){
+      const el=it.el,cx=it.cx,cy=it.cy;"""
+FLOAT_COLLECT_OLD = "return {el,ax:"
+FLOAT_COLLECT_NEW = "return {el,cx:el.offsetLeft+el.offsetWidth/2,cy:el.offsetTop+el.offsetHeight/2,ax:"
+FLOAT_LOOP_OLD = """    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})();"""
+FLOAT_LOOP_NEW = """    if(onScreen&&!document.hidden)requestAnimationFrame(tick);else running=false;
+  }
+  let onScreen=false,running=false;const go=()=>{if(!running&&onScreen&&!document.hidden){running=true;requestAnimationFrame(tick)}};
+  new IntersectionObserver(es=>{onScreen=es[es.length-1].isIntersecting;go()}).observe(stage);
+  document.addEventListener('visibilitychange',go);
+})();"""
+GLOGO_SCROLL_OLD = """    addEventListener('scroll',()=>{
+      const r=g.getBoundingClientRect();"""
+GLOGO_SCROLL_NEW = """    let qf=0;addEventListener('scroll',()=>{if(qf)return;qf=requestAnimationFrame(()=>{qf=0;
+      const r=g.getBoundingClientRect();"""
+GLOGO_SCROLL_END_OLD = """idle=setTimeout(()=>{if(over)leave()},260);
+    },{passive:true});"""
+GLOGO_SCROLL_END_NEW = """idle=setTimeout(()=>{if(over)leave()},260);
+    })},{passive:true});"""
+LOGO_SCROLL_OLD = """  addEventListener('scroll', () => {
+    const r = wrap.getBoundingClientRect(), d = scrollY - ls; ls = scrollY;
+    if (!d || r.bottom < 0 || r.top > innerHeight) return;
+    enter(); push(d * 1.1, 0);
+    clearTimeout(idle); idle = setTimeout(() => { if (over) leave(); }, 260);
+  }, { passive: true });"""
+LOGO_SCROLL_NEW = """  let qf = 0; // at most one redraw per frame while scrolling
+  addEventListener('scroll', () => {
+    if (qf) return;
+    qf = requestAnimationFrame(() => {
+      qf = 0;
+      const r = wrap.getBoundingClientRect(), d = scrollY - ls; ls = scrollY;
+      if (!d || r.bottom < 0 || r.top > innerHeight) return;
+      enter(); push(d * 1.1, 0);
+      clearTimeout(idle); idle = setTimeout(() => { if (over) leave(); }, 260);
+    });
+  }, { passive: true });"""
+
+
+FFMPEG = os.environ.get("FFMPEG") or shutil.which("ffmpeg") or "/Users/asha/modesociety/tools/media/bin/ffmpeg"
+
+
+def run(cmd):
+    import subprocess
+    subprocess.run(cmd, check=True)
+
+
+def fresh(src: str, out: str) -> bool:
+    return os.path.exists(out) and os.path.getmtime(out) >= os.path.getmtime(src)
+
+
+def web_image(src: str, out: str, long=1800, short=None, quality=80):
+    """WebP, at most `long` px on the long side (or `short` px on the short side, for thumbs)."""
+    if fresh(src, out):
+        return
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    if short:
+        scale = f"scale='if(gt(iw,ih),-2,min({short},iw))':'if(gt(iw,ih),min({short},ih),-2)'"
+    else:
+        scale = f"scale='if(gt(iw,ih),min({long},iw),-2)':'if(gt(iw,ih),-2,min({long},ih))'"
+    alpha = ["-pix_fmt", "yuva420p"] if src.lower().endswith(".png") else []
+    run([FFMPEG, "-v", "error", "-y", "-i", src, "-vf", scale, *alpha, "-c:v", "libwebp", "-quality", str(quality),
+         "-compression_level", "6", out])
+
+
+def web_video(src: str, out: str):
+    """H.264 at most 540 px wide, no sound, starts streaming at once (faststart); kept only if smaller."""
+    if fresh(src, out):
+        return
+    tmp = out + ".tmp.mp4"
+    for crf in ("27", "30"):  # one step further if the first pass saves under 15% (the small ring videos)
+        run([FFMPEG, "-v", "error", "-y", "-i", src, "-an", "-vf", "scale='min(540,iw)':-2", "-c:v", "libx264", "-preset", "slow",
+             "-crf", crf, "-profile:v", "high", "-pix_fmt", "yuv420p", "-movflags", "+faststart", tmp])
+        if os.path.getsize(tmp) < os.path.getsize(src) * 0.85:
+            break
+    if os.path.getsize(tmp) < os.path.getsize(src):
+        os.replace(tmp, out)
+    else:
+        os.remove(tmp)
+        shutil.copy2(src, out)
+
+
+def float_thumbs() -> list:
+    s = open(os.path.join(SRC, "home.html"), encoding="utf-8").read()
+    m = re.search(r"const imgs=\[([^\]]*'home/hero-01'[^\]]*)\]", s)
+    return re.findall(r"'([^']+)'", m.group(1)) if m else []
+
+
+def swap(s: str, old: str, new: str, what: str, required=True) -> str:
+    if old in s:
+        return s.replace(old, new)
+    if required:
+        sys.exit(f"speed patch '{what}' no longer matches the mockup's script: update port-mockup.py")
+    return s
+
+
+def fast_code(js: str) -> str:
+    js = IMG_RE.sub(r"\1.webp", js)
+    js = js.replace('d.innerHTML=`<img src="/site/media/${src}.webp" alt="" loading="lazy">`',
+                    'd.innerHTML=`<img src="/site/media/thumbs/${src}.webp" alt="" loading="lazy" decoding="async">`')
+    if "function tick(t){" in js:  # the floating photos (Home)
+        js = swap(js, FLOAT_OLD, FLOAT_NEW, "floating photos: cached centres")
+        js = swap(js, FLOAT_COLLECT_OLD, FLOAT_COLLECT_NEW, "floating photos: collect")
+        js = swap(js, FLOAT_LOOP_OLD, FLOAT_LOOP_NEW, "floating photos: on-screen loop")
+    # Services: an opened card's videos play only while on screen (the UGC row scrolls sideways)
+    js = js.replace("card.querySelectorAll('.sc-media video,.orbit video').forEach(v=>open?v.play():v.pause());",
+                    "card.querySelectorAll('.sc-media video,.orbit video').forEach(v=>{if(!open)v.pause();else if(window.__msVideo)window.__msVideo(v);else v.play()});")
+    if "if(matchMedia('(hover: none)').matches){\n    let ls=scrollY,idle;" in js:  # Home glass logo on phones
+        js = swap(js, GLOGO_SCROLL_OLD, GLOGO_SCROLL_NEW, "glass logo scroll")
+        js = swap(js, GLOGO_SCROLL_END_OLD, GLOGO_SCROLL_END_NEW, "glass logo scroll end")
+    return js
+
+
+def fast_html(h: str) -> str:
+    h = IMG_RE.sub(r"\1.webp", h)
+
+    def vid(m):
+        tag = m.group(0)
+        if re.search(r"\sautoplay\b", tag):
+            tag = re.sub(r'\sautoplay(?:="[^"]*")?', " data-autoplay", tag)
+            tag = re.sub(r'\spreload="[^"]*"', "", tag)
+            tag = tag[:-1] + ' preload="none">'
+        return tag
+
+    h = re.sub(r"<video\b[^>]*>", vid, h)
+    h = re.sub(r"<img\b(?![^>]*\bdecoding=)", '<img decoding="async"', h)
+    return h
+
+
 def ready(js: str) -> str:
     """The scripts run after React has mounted the page: DOMContentLoaded and load have already fired."""
     js = js.replace("document.addEventListener('DOMContentLoaded',", "__msReady(")
@@ -77,7 +223,7 @@ for f, (key, route) in PAGES.items():
         if src:
             scripts.append({"src": "/site/" + src.group(1), "defer": "defer" in attrs})
         elif code.strip():
-            scripts.append({"code": ig(ready(links(media(code)))), "defer": False})
+            scripts.append({"code": fast_code(ig(ready(links(media(code))))), "defer": False})
     # non-deferred scripts first (in order), then the deferred ones, as a browser would run them
     scripts = [s for s in scripts if not s["defer"]] + [s for s in scripts if s["defer"]]
     body = html[html.find(">", html.find("<body")) + 1 : html.rfind("</body>")]
@@ -86,9 +232,10 @@ for f, (key, route) in PAGES.items():
     body = body.replace('<div class="wrap labelrow mono"><span>Our creators</span>', '<div class="wrap labelrow mono"><span></span>')  # 3 Dec: For talent strip label removed
     body = re.sub(r"<div class=\"pv mono\">Local preview.*?</div>\s*", "", body, flags=re.S)
     body = re.sub(r'<div class="draftnote">.*?</div>\s*', "", body, flags=re.S)  # the mockup's "Local draft · Not live" bar
-    body = ig(links(media(body))).strip()
+    body = fast_html(ig(links(media(body)))).strip()
     css = media(css)
     css = re.sub(r"url\((['\"]?)media/", r"url(\1/site/media/", css)
+    css = IMG_RE.sub(r"\1.webp", css)
     mod = (
         "// Generated by scripts/port-mockup.py from the approved redesign mockup (28 Nov 2026).\n"
         "/* eslint-disable */\n"
@@ -124,7 +271,36 @@ for dirpath, _, files in os.walk(src_media):
         if n.endswith(".js"):
             if os.path.exists(b) and n in ("brands-form.js", "talent-form.js"):
                 continue  # wired to the live forms by hand
-            open(b, "w", encoding="utf-8").write(ready(links(media(open(a, encoding="utf-8").read()))))
+            js = fast_code(ready(links(media(open(a, encoding="utf-8").read()))))
+            if n == "logo-glitch.js":
+                js = swap(js, LOGO_SCROLL_OLD, LOGO_SCROLL_NEW, "header logo scroll")
+            open(b, "w", encoding="utf-8").write(js)
+        elif n.lower().endswith((".jpg", ".jpeg", ".png")):
+            web_image(a, os.path.splitext(b)[0] + ".webp")
+        elif n.lower().endswith(".mp4"):
+            web_video(a, b)
         else:
             shutil.copy2(a, b)
+
+# the small versions of the floating Home photos (shown ~100 px wide)
+for name in float_thumbs():
+    a = next((os.path.join(src_media, name + e) for e in (".jpg", ".png") if os.path.exists(os.path.join(src_media, name + e))), None)
+    if a:
+        web_image(a, os.path.join(PUB, "thumbs", name + ".webp"), short=400, quality=74)
+
+# a still frame for every video that has no image of its own (shown until it plays, or instead of it)
+for dirpath, _, files in os.walk(PUB):
+    for n in files:
+        if n.endswith(".mp4"):
+            poster = os.path.join(dirpath, n[:-4] + ".webp")
+            if not os.path.exists(poster):
+                run([FFMPEG, "-v", "error", "-y", "-ss", "0.2", "-i", os.path.join(dirpath, n), "-frames:v", "1",
+                     "-c:v", "libwebp", "-quality", "72", poster])
+
+# drop full-size copies left by earlier runs (the pages now point at the .webp files)
+for dirpath, _, files in os.walk(PUB):
+    for n in files:
+        if n.lower().endswith((".jpg", ".jpeg", ".png")):
+            os.remove(os.path.join(dirpath, n))
+print("media optimised:", round(sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(PUB) for f in fs) / 1e6, 1), "MB")
 print("media ->", os.path.relpath(PUB, ROOT))

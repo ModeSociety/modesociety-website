@@ -12,12 +12,14 @@ export type MockModule = {
  * The site-wide stylesheet (globals.css: Tailwind plus the old design's classes, which /admin and /tech
  * still use) has rules for class names the mockup reuses: .ring, .grain, .tile, .menu, .btn, .wrap,
  * .lead… Wherever the mockup's own CSS doesn't set a property, those rules leaked in (3 Dec: an outline
- * box around the orbit, blur behind it, rounded tiles). This layer, declared after the site-wide ones,
- * reverts everything on these pages to the browser's defaults, so each page draws exactly as the
+ * box around the orbit, blur behind it, rounded tiles; the old buttons' white hover arch, a ::before,
+ * covered About's title on phones). This layer, declared after the site-wide ones,
+ * reverts everything on these pages, pseudo-elements included, to the browser's defaults, so each page draws exactly as the
  * standalone mockup does; the mockup's own CSS (unlayered) still wins over it. SVG is left alone: its
  * drawing attributes count as styles and would be reverted too.
  */
-const ISOLATE = "@layer ms-isolate{html,body,.ms-page,.ms-page :not(svg,svg *){all:revert}}";
+const ISOLATE =
+  "@layer ms-isolate{html,body,.ms-page,.ms-page :not(svg,svg *),.ms-page ::before,.ms-page ::after,.ms-page ::placeholder,::selection{all:revert}}";
 
 /**
  * One page of the redesign (Asha's approved mockup, 28 Nov 2026), drawn as designed: its own

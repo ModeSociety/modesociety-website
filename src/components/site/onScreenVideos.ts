@@ -4,28 +4,32 @@
  * decodes until it scrolls into view; this plays it then and pauses it when it leaves, or when the tab
  * is hidden. Videos a page script adds later (the Services cards) are picked up too.
  *
- * Every video plays by itself, nobody presses play (Asha). The exceptions: visitors who've turned on
- * Reduce motion in their device's accessibility settings see the still frame; and where the browser
- * refuses autoplay (Low Power Mode), the still frame shows and the videos on screen start at the
- * visitor's first tap, click or key press anywhere on the page.
+ * Every video plays by itself for every visitor, nobody presses play (Asha, 3 Dec). The one thing a
+ * site can't override: a phone in Low Power Mode refuses autoplay. Then the still frame shows, and the
+ * videos on screen start at the visitor's next tap, click or key press anywhere on the page (taps
+ * count from the moment the finger lifts, which is when iPhones allow playback).
  */
 export function onScreenVideos(root: ParentNode = document) {
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const visible = new Set<HTMLVideoElement>();
-  let refused = false;
+  const blocked = new Set<HTMLVideoElement>(); // autoplay refused: waiting for a tap
 
   const play = (v: HTMLVideoElement) => {
-    if (still || document.hidden) return;
-    v.play().catch(() => {
-      refused = true; // autoplay blocked (power saving): the poster stays until the first tap
+    if (document.hidden) return;
+    const p = v.play();
+    if (p)
+      p.then(
+        () => blocked.delete(v),
+        () => blocked.add(v), // Low Power Mode: the poster stays until the next tap
+      );
+  };
+  // the browser allows playback inside a tap/click/key handler: start the blocked videos on screen
+  const unblock = () => {
+    blocked.forEach((v) => {
+      if (visible.has(v)) play(v);
     });
   };
-  // after any tap, click or key press the browser allows playback: start what's on screen
-  const retry = () => {
-    if (refused) visible.forEach(play);
-    refused = false;
-  };
-  for (const ev of ["pointerdown", "touchstart", "keydown"]) addEventListener(ev, retry, { passive: true });
+  for (const ev of ["click", "touchend", "pointerup", "keydown"]) addEventListener(ev, unblock, { capture: true, passive: true });
+
   const io = new IntersectionObserver(
     (entries) => {
       for (const e of entries) {
@@ -53,8 +57,13 @@ export function onScreenVideos(root: ParentNode = document) {
     v.dataset.msv = "1";
     v.removeAttribute("autoplay");
     v.autoplay = false;
+    // what iPhones need before they'll play a video without a tap: muted and inline, as attributes too
     v.muted = true;
+    v.defaultMuted = true;
+    v.setAttribute("muted", "");
     v.playsInline = true;
+    v.setAttribute("playsinline", "");
+    v.setAttribute("webkit-playsinline", "");
     if (v.paused === false && !visible.has(v)) v.pause();
     io.observe(v);
   };

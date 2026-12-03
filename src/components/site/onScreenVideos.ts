@@ -4,19 +4,28 @@
  * decodes until it scrolls into view; this plays it then and pauses it when it leaves, or when the tab
  * is hidden. Videos a page script adds later (the Services cards) are picked up too.
  *
- * Visitors who've asked for less motion or less data (reduced motion, data saver) see the still
- * frames. Browsers that refuse autoplay (e.g. Safari in Low Power Mode) also keep the still frame,
- * instead of an empty box.
+ * Every video plays by itself, nobody presses play (Asha). The exceptions: visitors who've turned on
+ * Reduce motion in their device's accessibility settings see the still frame; and where the browser
+ * refuses autoplay (Low Power Mode), the still frame shows and the videos on screen start at the
+ * visitor's first tap, click or key press anywhere on the page.
  */
 export function onScreenVideos(root: ParentNode = document) {
-  const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches || Boolean(conn?.saveData);
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const visible = new Set<HTMLVideoElement>();
+  let refused = false;
 
   const play = (v: HTMLVideoElement) => {
     if (still || document.hidden) return;
-    v.play().catch(() => {}); // refused (power saving): the poster stays
+    v.play().catch(() => {
+      refused = true; // autoplay blocked (power saving): the poster stays until the first tap
+    });
   };
+  // after any tap, click or key press the browser allows playback: start what's on screen
+  const retry = () => {
+    if (refused) visible.forEach(play);
+    refused = false;
+  };
+  for (const ev of ["pointerdown", "touchstart", "keydown"]) addEventListener(ev, retry, { passive: true });
   const io = new IntersectionObserver(
     (entries) => {
       for (const e of entries) {

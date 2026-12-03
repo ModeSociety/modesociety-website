@@ -17,6 +17,12 @@ const nextConfig: NextConfig = {
       { source: "/partner-with-us", destination: "/get-in-touch", permanent: true },
     ];
   },
+  // the redesign's photos and videos: browsers keep them a day, then refresh quietly in the background
+  async headers() {
+    return [
+      { source: "/site/media/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
+    ];
+  },
   images: {
     formats: ["image/avif", "image/webp"],
     // photos dropped into the Drive media folders are served from here

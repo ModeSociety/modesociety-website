@@ -5,6 +5,7 @@ export type MockModule = {
   css: string;
   html: string;
   scripts: { src?: string; code?: string }[];
+  preload?: string[];
 };
 
 /**
@@ -17,6 +18,9 @@ export default function MockPage({ page }: { page: MockModule }) {
     <>
       {page.fonts.map((href) => (
         <link key={href} rel="stylesheet" href={href} precedence="default" />
+      ))}
+      {page.preload?.map((href) => (
+        <link key={href} rel="preload" as="image" href={href} fetchPriority="high" />
       ))}
       <style dangerouslySetInnerHTML={{ __html: page.css }} />
       <div className="ms-page" dangerouslySetInnerHTML={{ __html: page.html }} suppressHydrationWarning />

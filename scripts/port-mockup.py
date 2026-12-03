@@ -202,6 +202,31 @@ def fast_html(h: str) -> str:
     return h
 
 
+# 3 Dec: the Services mockup has one stray </div> in its header. A browser ignores it in the standalone
+# file, but inside the site's wrapper it closed the wrapper, so the old repeated-SERVICES layer fell out of
+# the header (no longer hidden) and the page spilled off phone screens.
+VOID={'area','base','br','col','embed','hr','img','input','link','meta','source','track','wbr','path','circle','rect','line','polyline','polygon','ellipse','use','stop'}
+def balance(h):
+    """Drop end tags that close nothing open in the page (a browser ignores them in the standalone
+    mockup, but inside the site's wrapper they'd close the wrapper). Returns (html, dropped)."""
+    out=[];stack=[];dropped=[];pos=0
+    for m in re.finditer(r'<!--.*?-->|<(/?)([a-zA-Z][\w-]*)([^>]*?)(/?)>',h,re.S):
+        out.append(h[pos:m.start()]);pos=m.end()
+        if m.group(0).startswith('<!--'): out.append(m.group(0));continue
+        close,tag,selfc=m.group(1),m.group(2).lower(),m.group(4)
+        if not close:
+            if tag not in VOID and not selfc: stack.append(tag)
+            out.append(m.group(0))
+        else:
+            if tag in stack:
+                while stack and stack[-1]!=tag: stack.pop()
+                stack.pop();out.append(m.group(0))
+            else:
+                dropped.append((m.start(),tag,h[max(0,m.start()-80):m.start()].replace('\n',' ')[-80:]))
+    out.append(h[pos:])
+    return ''.join(out),dropped,stack
+
+
 def ready(js: str) -> str:
     """The scripts run after React has mounted the page: DOMContentLoaded and load have already fired."""
     js = js.replace("document.addEventListener('DOMContentLoaded',", "__msReady(")
@@ -233,6 +258,9 @@ for f, (key, route) in PAGES.items():
     body = re.sub(r"<div class=\"pv mono\">Local preview.*?</div>\s*", "", body, flags=re.S)
     body = re.sub(r'<div class="draftnote">.*?</div>\s*', "", body, flags=re.S)  # the mockup's "Local draft · Not live" bar
     body = fast_html(ig(links(media(body)))).strip()
+    body, stray, _ = balance(body)
+    for _, tag, before in stray:
+        print(f"  dropped a stray </{tag}> in {f} after: …{before[-60:]}")
     css = media(css)
     css = re.sub(r"url\((['\"]?)media/", r"url(\1/site/media/", css)
     css = IMG_RE.sub(r"\1.webp", css)

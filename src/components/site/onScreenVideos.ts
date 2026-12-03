@@ -4,22 +4,61 @@
  * decodes until it scrolls into view; this plays it then and pauses it when it leaves, or when the tab
  * is hidden. Videos a page script adds later (the Services cards) are picked up too.
  *
- * Every video plays by itself for every visitor, nobody presses play (Asha, 3 Dec). The one thing a
- * site can't override: a phone in Low Power Mode refuses autoplay. Then the still frame shows, and the
- * videos on screen start at the visitor's next tap, click or key press anywhere on the page (taps
- * count from the moment the finger lifts, which is when iPhones allow playback).
+ * Every video plays by itself for every visitor, nobody presses play (Asha, 3 Dec). A phone in Low
+ * Power Mode refuses autoplay: on iPhones the clip is then shown as a moving image instead (see
+ * asMovingImage); anywhere else the still frame shows and the videos on screen start at the visitor's
+ * next tap, click or key press (taps count when the finger lifts, which is when phones allow it).
  */
+/** Safari (and every iPhone browser) can show an MP4 in an <img>: it plays like a moving image. */
+const imgPlaysMp4 = () => {
+  const ua = navigator.userAgent;
+  return /AppleWebKit/.test(ua) && !/Chrome\/|Chromium|Edg\/|Android/.test(ua);
+};
+
+/**
+ * Low Power Mode (iPhone) refuses to autoplay any <video>. Safari still animates the same MP4 shown as
+ * an image, so the clip is swapped for that image; if the image can't load, the video (with its still
+ * frame) comes back and a tap starts it.
+ */
+function asMovingImage(v: HTMLVideoElement, onFail: () => void) {
+  const src = v.currentSrc || v.getAttribute("src");
+  if (!src || v.dataset.msImg) return onFail();
+  v.dataset.msImg = "1";
+  const img = document.createElement("img");
+  img.alt = "";
+  img.setAttribute("aria-hidden", "true");
+  img.className = v.className;
+  const cs = getComputedStyle(v);
+  img.style.cssText = `display:block;width:100%;height:100%;object-fit:${cs.objectFit || "cover"};object-position:${cs.objectPosition}`;
+  img.onerror = () => {
+    img.remove();
+    v.style.display = "";
+    onFail();
+  };
+  img.src = src;
+  v.style.display = "none";
+  v.after(img);
+}
+
 export function onScreenVideos(root: ParentNode = document) {
   const visible = new Set<HTMLVideoElement>();
   const blocked = new Set<HTMLVideoElement>(); // autoplay refused: waiting for a tap
+  const swapOnRefusal = imgPlaysMp4();
 
   const play = (v: HTMLVideoElement) => {
-    if (document.hidden) return;
+    if (document.hidden || v.dataset.msImg) return;
     const p = v.play();
     if (p)
       p.then(
         () => blocked.delete(v),
-        () => blocked.add(v), // Low Power Mode: the poster stays until the next tap
+        (err: unknown) => {
+          // Low Power Mode: show the clip as a moving image (iPhone), else the poster until the next tap
+          if (swapOnRefusal && (err as { name?: string })?.name === "NotAllowedError") {
+            io.unobserve(v);
+            visible.delete(v);
+            asMovingImage(v, () => blocked.add(v));
+          } else blocked.add(v);
+        },
       );
   };
   // the browser allows playback inside a tap/click/key handler: start the blocked videos on screen

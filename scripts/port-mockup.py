@@ -138,15 +138,24 @@ def web_image(src: str, out: str, long=1800, short=None, quality=80):
          "-compression_level", "6", out])
 
 
+# the 3D orbit's clips (Home, About, For talent, Services cards): shown at most 220 px wide, and each card
+# faces the visitor for a few seconds per turn, so a 12 s loop at 432 px loads ~3x faster (3 Dec, Asha:
+# "the videos need to load faster")
+ORBIT_CLIP = re.compile(r"(^|/)(home/video-\d+|v\d+)\.mp4$")
+
+
 def web_video(src: str, out: str):
-    """H.264 at most 540 px wide, no sound, starts streaming at once (faststart); kept only if smaller."""
+    """H.264, 24 fps, no sound, starts streaming at once (faststart): at most 540 px wide, or 432 px and
+    12 s for the orbit clips; kept only if smaller."""
     if fresh(src, out):
         return
+    orbit = bool(ORBIT_CLIP.search(out.replace(os.sep, "/")))
+    width, extra = (432, ["-t", "12"]) if orbit else (540, [])
     tmp = out + ".tmp.mp4"
-    for crf in ("27", "30"):  # one step further if the first pass saves under 15% (the small ring videos)
-        run([FFMPEG, "-v", "error", "-y", "-i", src, "-an", "-vf", "scale='min(540,iw)':-2", "-c:v", "libx264", "-preset", "slow",
-             "-crf", crf, "-profile:v", "high", "-pix_fmt", "yuv420p", "-movflags", "+faststart", tmp])
-        if os.path.getsize(tmp) < os.path.getsize(src) * 0.85:
+    for crf in ("27", "30"):  # one step further if the first pass saves under 15%
+        run([FFMPEG, "-v", "error", "-y", "-i", src, *extra, "-an", "-vf", f"scale='min({width},iw)':-2,fps=24", "-c:v", "libx264",
+             "-preset", "slow", "-crf", "30" if orbit else crf, "-profile:v", "high", "-pix_fmt", "yuv420p", "-movflags", "+faststart", tmp])
+        if orbit or os.path.getsize(tmp) < os.path.getsize(src) * 0.85:
             break
     if os.path.getsize(tmp) < os.path.getsize(src):
         os.replace(tmp, out)

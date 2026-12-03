@@ -1,8 +1,8 @@
 /**
  * Videos play only while they're on screen (3 Dec 2026, site speed). The port turns each autoplay
- * video into `data-autoplay preload="none"` with its still frame as the poster, so nothing downloads or
- * decodes until it scrolls into view; this plays it then and pauses it when it leaves, or when the tab
- * is hidden. Videos a page script adds later (the Services cards) are picked up too.
+ * video into `data-autoplay preload="none"` with its still frame as the poster, so nothing downloads
+ * on page load; this starts downloading each one about a screen before it scrolls in, plays it when it
+ * arrives and pauses it when it leaves, or when the tab is hidden. Videos a page script adds later (the Services cards) are picked up too.
  *
  * Every video plays by itself for every visitor, nobody presses play (Asha, 3 Dec). A phone in Low
  * Power Mode refuses autoplay: on iPhones the clip is then shown as a moving image instead (see
@@ -44,6 +44,7 @@ export function onScreenVideos(root: ParentNode = document) {
   const visible = new Set<HTMLVideoElement>();
   const blocked = new Set<HTMLVideoElement>(); // autoplay refused: waiting for a tap
   const swapOnRefusal = imgPlaysMp4();
+  let lowPower = false; // this phone has refused autoplay once: the rest are swapped ahead of time
 
   const play = (v: HTMLVideoElement) => {
     if (document.hidden || v.dataset.msImg) return;
@@ -54,7 +55,9 @@ export function onScreenVideos(root: ParentNode = document) {
         (err: unknown) => {
           // Low Power Mode: show the clip as a moving image (iPhone), else the poster until the next tap
           if (swapOnRefusal && (err as { name?: string })?.name === "NotAllowedError") {
+            lowPower = true;
             io.unobserve(v);
+            near.unobserve(v);
             visible.delete(v);
             asMovingImage(v, () => blocked.add(v));
           } else blocked.add(v);
@@ -84,6 +87,24 @@ export function onScreenVideos(root: ParentNode = document) {
     },
     { rootMargin: "40px 0px" }, // start as it scrolls in
   );
+  // about a screen before a video arrives, start downloading it so it's ready to play when it gets there
+  const near = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        const v = e.target as HTMLVideoElement;
+        near.unobserve(v);
+        if (lowPower) {
+          io.unobserve(v);
+          asMovingImage(v, () => io.observe(v));
+        } else if (v.preload !== "auto") {
+          v.preload = "auto";
+          if (v.readyState === 0) v.load();
+        }
+      }
+    },
+    { rootMargin: "100% 0px" },
+  );
 
   const adopt = (v: HTMLVideoElement) => {
     if (v.dataset.msv) return;
@@ -105,6 +126,7 @@ export function onScreenVideos(root: ParentNode = document) {
     v.setAttribute("webkit-playsinline", "");
     if (v.paused === false && !visible.has(v)) v.pause();
     io.observe(v);
+    near.observe(v);
   };
 
   root.querySelectorAll("video").forEach(adopt);

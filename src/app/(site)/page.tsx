@@ -1,18 +1,15 @@
 import type { Metadata } from "next";
-import PageRender from "@/components/builder/PageRender";
-import { getSiteContent } from "@/lib/backend";
+import MockPage from "@/components/site/MockPage";
 import { pageMetadata } from "@/lib/seo";
+import * as page from "@/site/pages/home";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const base = pageMetadata("home");
-  const { images } = await getSiteContent();
-  const share = images["meta.share"]?.[0];
-  if (!share) return base;
-  const img = { url: share.src, alt: share.alt || "Mode Society" };
-  return { ...base, openGraph: { ...base.openGraph, images: [img] }, twitter: { ...base.twitter, images: [img.url] } };
-}
+export const metadata: Metadata = pageMetadata("home");
 
-/** The home page: its blocks are laid out in the admin panel (Pages), as designed until changed. */
-export default async function Home() {
-  return <PageRender page="home" content={await getSiteContent()} />;
+/** The redesign (Asha's approved mockup, 28 Nov 2026): src/site/pages/home.ts. */
+export default function Home() {
+  return (
+    <>
+      <MockPage page={page} />
+    </>
+  );
 }

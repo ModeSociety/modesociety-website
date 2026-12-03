@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
-import PageRender from "@/components/builder/PageRender";
+import MockPage from "@/components/site/MockPage";
 import JsonLd from "@/components/site/JsonLd";
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
-import { getSiteContent } from "@/lib/backend";
+import * as page from "@/site/pages/contact";
 
 export const metadata: Metadata = pageMetadata("contact");
 
-export default async function GetInTouchPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const query = await searchParams;
+/** The redesign (Asha's approved mockup, 28 Nov 2026): src/site/pages/contact.ts. */
+export default function GetInTouchPage() {
   return (
     <>
       <JsonLd data={breadcrumbJsonLd("contact")} />
-      <PageRender page="contact" content={await getSiteContent()} query={query} />
+      <MockPage page={page} />
     </>
   );
 }

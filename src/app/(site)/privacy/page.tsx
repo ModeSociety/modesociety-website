@@ -1,10 +1,15 @@
 import type { Metadata } from "next";
-import PrivacyPolicy from "@/components/legal/PrivacyPolicy";
+import MockPage from "@/components/site/MockPage";
 import { pageMetadata } from "@/lib/seo";
+import * as page from "@/site/pages/privacy";
 
 export const metadata: Metadata = pageMetadata("privacy");
 
-/** Mode Society's privacy policy (src/lib/privacy.ts). */
+/** The redesign (Asha's approved mockup, 28 Nov 2026): src/site/pages/privacy.ts. */
 export default function PrivacyPage() {
-  return <PrivacyPolicy side="talent" />;
+  return (
+    <>
+      <MockPage page={page} />
+    </>
+  );
 }

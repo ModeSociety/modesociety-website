@@ -12,6 +12,9 @@ Admin ─ Google sign-in ─┘                                              ├
                                                                        └─ _Incoming Uploads (auto-cleaned)
 ```
 
+
+> **Redesign, 3 Dec 2026.** The public Mode Society pages (Home, Services, About, For brands, For talent, Get in touch, Privacy) now draw Asha's approved redesign mockup (28 Nov 2026) as designed: each page's markup, styles and scripts are in `src/site/pages/*.ts`, rendered by `src/components/site/MockPage.tsx`, with media in `public/site/media/`. `scripts/port-mockup.py` re-makes them from the mockup's `site/` folder. Our work and Featured in are removed (they redirect home). The forms still post to `/api/forms/*` (`src/components/site/mockForms.ts`), so Leads, the Sheet and the emails work as before; the privacy request form arrives as a Brand calls lead marked PRIVACY REQUEST until it has its own endpoint. **Not yet connected:** the admin panel's Pages & text, page builder, Images and Colours & fonts no longer change these pages (to be reconnected later). `/admin` and ModeSociety Tech (`/tech`, modesocietytech.com) are unchanged.
+
 ---
 
 ## Feature walkthrough

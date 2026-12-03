@@ -1,21 +1,6 @@
-import type { Metadata } from "next";
-import PageRender from "@/components/builder/PageRender";
-import JsonLd from "@/components/site/JsonLd";
-import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
-import { getSiteContent } from "@/lib/backend";
+import { redirect } from "next/navigation";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const { images, press } = await getSiteContent();
-  const empty = !(images["press.logos"]?.length ?? 0) && !press.length;
-  // an empty "coming soon" page would count against the site in search, so it stays unindexed until press is added
-  return pageMetadata("press", empty ? { robots: { index: false, follow: true } } : {});
-}
-
-export default async function FeaturedIn() {
-  return (
-    <>
-      <JsonLd data={breadcrumbJsonLd("press")} />
-      <PageRender page="press" content={await getSiteContent()} />
-    </>
-  );
+/** Removed from the site in the redesign (28 Nov 2026); the admin panel keeps its content. */
+export default function Removed() {
+  redirect("/");
 }

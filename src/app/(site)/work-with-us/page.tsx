@@ -1,16 +1,17 @@
 import type { Metadata } from "next";
-import PageRender from "@/components/builder/PageRender";
+import MockPage from "@/components/site/MockPage";
 import JsonLd from "@/components/site/JsonLd";
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
-import { getSiteContent } from "@/lib/backend";
+import * as page from "@/site/pages/brands";
 
 export const metadata: Metadata = pageMetadata("brands");
 
-export default async function ForBrands() {
+/** The redesign (Asha's approved mockup, 28 Nov 2026): src/site/pages/brands.ts. */
+export default function ForBrands() {
   return (
     <>
       <JsonLd data={breadcrumbJsonLd("brands")} />
-      <PageRender page="brands" content={await getSiteContent()} />
+      <MockPage page={page} />
     </>
   );
 }

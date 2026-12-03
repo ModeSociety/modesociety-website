@@ -1,16 +1,17 @@
 import type { Metadata } from "next";
-import PageRender from "@/components/builder/PageRender";
+import MockPage from "@/components/site/MockPage";
 import JsonLd from "@/components/site/JsonLd";
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
-import { getSiteContent } from "@/lib/backend";
+import * as page from "@/site/pages/talent";
 
 export const metadata: Metadata = pageMetadata("talent");
 
-export default async function ForTalent() {
+/** The redesign (Asha's approved mockup, 28 Nov 2026): src/site/pages/talent.ts. */
+export default function ForTalent() {
   return (
     <>
       <JsonLd data={breadcrumbJsonLd("talent")} />
-      <PageRender page="talent" content={await getSiteContent()} />
+      <MockPage page={page} />
     </>
   );
 }

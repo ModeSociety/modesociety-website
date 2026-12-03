@@ -1,6 +1,5 @@
 import type { MetadataRoute } from "next";
 import { headers } from "next/headers";
-import { getSiteContent } from "@/lib/backend";
 import { isTechHost, TECH_SITE_URL } from "@/lib/domains";
 import { PAGES, SITE_URL, type PageKey } from "@/lib/seo";
 
@@ -22,7 +21,7 @@ const PRIORITY: Record<PageKey, number> = {
 
 /**
  * /sitemap.xml, per domain. modesocietytech.com lists the Tech pages only. Mode Society's lists every
- * public page of its own: "Featured in" joins once there's press on it, with a page per feature, and
+ * public page of its own (Our work and Featured in left with the 28 Nov 2026 redesign), and
  * the Tech page (/tech) only until it moves to its own domain.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -35,23 +34,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       { url: `${TECH_SITE_URL}/privacy`, lastModified: new Date(), changeFrequency: "yearly", priority: PRIORITY.techPrivacy },
     ];
   }
-  const { images, press } = await getSiteContent();
-  const hasPress = (images["press.logos"]?.length ?? 0) > 0 || press.length > 0;
   const now = new Date();
-  const features: MetadataRoute.Sitemap = press.map((a) => ({
-    url: `${SITE_URL}/featured-in/${a.slug}`,
-    lastModified: now,
-    changeFrequency: "yearly",
-    priority: 0.4,
-    images: a.photos.slice(0, 1).map((p) => `${SITE_URL}${p.src}`),
-  }));
   const pages: MetadataRoute.Sitemap = (Object.keys(PAGES) as PageKey[])
-    .filter((k) => (k !== "press" || hasPress) && !(PAGES[k].tech && TECH_SITE_URL))
+    .filter((k) => k !== "press" && k !== "work" && !(PAGES[k].tech && TECH_SITE_URL)) // Our work + Featured in left the site in the 28 Nov redesign
     .map((k) => ({
       url: `${SITE_URL}${PAGES[k].path === "/" ? "" : PAGES[k].path}`,
       lastModified: now,
       changeFrequency: k === "work" || k === "press" ? "weekly" : k.endsWith("rivacy") ? "yearly" : "monthly",
       priority: PRIORITY[k],
     }));
-  return [...pages, ...features];
+  return pages;
 }

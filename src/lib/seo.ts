@@ -34,17 +34,17 @@ export const techUrl = (path: string) => {
 export const PAGES: Record<PageKey, { path: string; title: string; description: string; og: string; crumb: string; tech?: boolean }> = {
   home: {
     path: "/",
-    title: "Mode Society | Influencer & Talent Agency, Melbourne",
+    title: "Mode Society | Influencer & Talent Agency, Australia",
     description:
-      "Female-led talent and creator agency in Melbourne, casting models, influencers, UGC creators and streamers for brand campaigns in Australia and worldwide.",
+      "Female-led talent and creator agency in Australia, working globally: models, influencers, UGC creators and streamers for brand campaigns.",
     og: "Talent & creator agency",
     crumb: "Home",
   },
   about: {
     path: "/about",
-    title: "About Mode Society | Female-Led Talent Agency, Melbourne",
+    title: "About Mode Society | Female-Led Talent Agency, Australia",
     description:
-      "Female-led boutique talent and creator agency in Melbourne, running PR, influencer campaigns, guest lists and talent management since 2022.",
+      "Female-led boutique talent and creator agency in Australia, working globally: PR, marketing, influencer campaigns, guest lists and talent management.",
     og: "About us",
     crumb: "About us",
   },
@@ -52,7 +52,7 @@ export const PAGES: Record<PageKey, { path: string; title: string; description: 
     path: "/work-with-us",
     title: "Influencer Marketing Agency for Brands | Mode Society",
     description:
-      "Your external PR team: influencer campaigns, UGC content and event guest lists with creators who fit your brand, run from brief to payment. Book a call.",
+      "Your external PR team: influencer campaigns, UGC content and event guest lists with creators who fit your brand, run from brief to payment. Enquire now.",
     og: "Let's work together",
     crumb: "For brands",
   },
@@ -89,9 +89,9 @@ export const PAGES: Record<PageKey, { path: string; title: string; description: 
   },
   contact: {
     path: "/get-in-touch",
-    title: "Contact Mode Society | Book a Call or Apply",
+    title: "Contact Mode Society | Enquire or Apply",
     description:
-      "Get in touch with Mode Society: book a call about your next campaign, or apply for representation as a creator.",
+      "Get in touch with Mode Society: enquire about your next campaign, or apply for representation as a creator.",
     og: "Get in touch",
     crumb: "Contact us",
   },
